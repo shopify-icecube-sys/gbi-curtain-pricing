@@ -188,23 +188,39 @@ function gbiSizeError(message) {
   el.style.display = message ? 'block' : 'none';
 }
 
-// Returns a message when the measurements fall outside the configured limits.
-function gbiCheckSize(widthCm, dropCm, unit) {
-  const checks = [
-    ['Width', widthCm, gbiLimit('gbi-min-width'), gbiLimit('gbi-max-width')],
-    ['Drop', dropCm, gbiLimit('gbi-min-drop'), gbiLimit('gbi-max-drop')]
-  ];
+function gbiFieldError(name, cmValue, minId, maxId, unit) {
+  if (cmValue <= 0) return '';
+  const min = gbiLimit(minId);
+  const max = gbiLimit(maxId);
   const word = gbiUnitWord(unit);
-  for (let i = 0; i < checks.length; i++) {
-    const name = checks[i][0], value = checks[i][1], min = checks[i][2], max = checks[i][3];
-    if (min !== null && value < min) {
-      return name + ' must be at least ' + gbiFromCm(min, unit) + ' ' + word + '.';
-    }
-    if (max !== null && value > max) {
-      return name + ' must be no more than ' + gbiFromCm(max, unit) + ' ' + word + '.';
-    }
+  if (min !== null && cmValue < min) {
+    return name + ' must be at least ' + gbiFromCm(min, unit) + ' ' + word + '.';
+  }
+  if (max !== null && cmValue > max) {
+    return name + ' must be no more than ' + gbiFromCm(max, unit) + ' ' + word + '.';
   }
   return '';
+}
+
+// Checks as the customer types, marks the offending box and shows the message
+// inline. Returns false when something is out of range.
+function gbiValidateSize() {
+  const unit = gbiSelectedUnit();
+  const widthEl = document.getElementById('gbi-width');
+  const dropEl = document.getElementById('gbi-drop');
+
+  const widthCm = gbiToCm(parseFloat(widthEl && widthEl.value) || 0, unit);
+  const dropCm = gbiToCm(parseFloat(dropEl && dropEl.value) || 0, unit);
+
+  const widthError = gbiFieldError('Width', widthCm, 'gbi-min-width', 'gbi-max-width', unit);
+  const dropError = gbiFieldError('Drop', dropCm, 'gbi-min-drop', 'gbi-max-drop', unit);
+
+  if (widthEl) widthEl.style.borderColor = widthError ? '#c0392b' : '#ccc';
+  if (dropEl) dropEl.style.borderColor = dropError ? '#c0392b' : '#ccc';
+
+  const messages = [widthError, dropError].filter(Boolean);
+  gbiSizeError(messages.join(' '));
+  return messages.length === 0;
 }
 
 // Customers can measure in mm, cm or inches. Everything downstream works in
@@ -249,6 +265,7 @@ function gbiOnUnitChange() {
   });
 
   gbiShowSizeHints();
+  gbiValidateSize();
 
   if (gbiHasCalculated) runGbiCalculation({ silent: true });
 }
@@ -280,14 +297,10 @@ function runGbiCalculation(options) {
   const width = gbiToCm(parseFloat(widthInput && widthInput.value) || 0, unit);
   const drop = gbiToCm(parseFloat(dropInput && dropInput.value) || 0, unit);
 
-  const sizeError = gbiCheckSize(width, drop, unit);
-  if (width > 0 && drop > 0 && sizeError) {
-    gbiSizeError(sizeError);
-    if (!silent) alert(sizeError);
+  if (!gbiValidateSize()) {
     resetGbiPrice();
     return;
   }
-  gbiSizeError('');
 
   if (width <= 0 || drop <= 0) {
     if (!silent) alert('Please enter valid width and drop.');
@@ -490,6 +503,7 @@ document.addEventListener('change', function (e) {
 
 document.addEventListener('input', function (e) {
   if (e.target.id === 'gbi-width' || e.target.id === 'gbi-drop') {
+    gbiValidateSize();
     if (gbiHasCalculated) runGbiCalculation({ silent: true });
   }
 });

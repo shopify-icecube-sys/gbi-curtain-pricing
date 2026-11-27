@@ -257,23 +257,39 @@ function gbiRomanSizeError(message) {
   el.style.display = message ? 'block' : 'none';
 }
 
-// Returns a message when the measurements fall outside the configured limits.
-function gbiRomanCheckSize(widthCm, dropCm, unit) {
-  const checks = [
-    ['Width', widthCm, gbiRomanLimit('gbi-roman-min-width'), gbiRomanLimit('gbi-roman-max-width')],
-    ['Drop', dropCm, gbiRomanLimit('gbi-roman-min-drop'), gbiRomanLimit('gbi-roman-max-drop')]
-  ];
+function gbiRomanFieldError(name, cmValue, minId, maxId, unit) {
+  if (cmValue <= 0) return '';
+  const min = gbiRomanLimit(minId);
+  const max = gbiRomanLimit(maxId);
   const word = gbiRomanUnitWord(unit);
-  for (let i = 0; i < checks.length; i++) {
-    const name = checks[i][0], value = checks[i][1], min = checks[i][2], max = checks[i][3];
-    if (min !== null && value < min) {
-      return name + ' must be at least ' + gbiRomanFromCm(min, unit) + ' ' + word + '.';
-    }
-    if (max !== null && value > max) {
-      return name + ' must be no more than ' + gbiRomanFromCm(max, unit) + ' ' + word + '.';
-    }
+  if (min !== null && cmValue < min) {
+    return name + ' must be at least ' + gbiRomanFromCm(min, unit) + ' ' + word + '.';
+  }
+  if (max !== null && cmValue > max) {
+    return name + ' must be no more than ' + gbiRomanFromCm(max, unit) + ' ' + word + '.';
   }
   return '';
+}
+
+// Checks as the customer types, marks the offending box and shows the message
+// inline. Returns false when something is out of range.
+function gbiRomanValidateSize() {
+  const unit = gbiRomanSelectedUnit();
+  const widthEl = document.getElementById('gbi-roman-width');
+  const dropEl = document.getElementById('gbi-roman-drop');
+
+  const widthCm = gbiRomanToCm(parseFloat(widthEl && widthEl.value) || 0, unit);
+  const dropCm = gbiRomanToCm(parseFloat(dropEl && dropEl.value) || 0, unit);
+
+  const widthError = gbiRomanFieldError('Width', widthCm, 'gbi-roman-min-width', 'gbi-roman-max-width', unit);
+  const dropError = gbiRomanFieldError('Drop', dropCm, 'gbi-roman-min-drop', 'gbi-roman-max-drop', unit);
+
+  if (widthEl) widthEl.style.borderColor = widthError ? '#c0392b' : '#ccc';
+  if (dropEl) dropEl.style.borderColor = dropError ? '#c0392b' : '#ccc';
+
+  const messages = [widthError, dropError].filter(Boolean);
+  gbiRomanSizeError(messages.join(' '));
+  return messages.length === 0;
 }
 
 // Customers can measure in mm, cm or inches. Everything downstream works in
@@ -318,6 +334,7 @@ function gbiRomanOnUnitChange() {
   });
 
   gbiRomanShowSizeHints();
+  gbiRomanValidateSize();
 
   if (gbiRomanHasCalculated) runRomanCalculation({ silent: true });
 }
@@ -349,14 +366,10 @@ function runRomanCalculation(options) {
   const width = gbiRomanToCm(parseFloat(widthInput && widthInput.value) || 0, unit);
   const drop = gbiRomanToCm(parseFloat(dropInput && dropInput.value) || 0, unit);
 
-  const sizeError = gbiRomanCheckSize(width, drop, unit);
-  if (width > 0 && drop > 0 && sizeError) {
-    gbiRomanSizeError(sizeError);
-    if (!silent) alert(sizeError);
+  if (!gbiRomanValidateSize()) {
     resetRomanPrice();
     return;
   }
-  gbiRomanSizeError('');
 
   if (width <= 0 || drop <= 0) {
     if (!silent) alert('Please enter valid width and drop.');
@@ -549,6 +562,7 @@ document.addEventListener('click', function (e) {
 
 document.addEventListener('input', function (e) {
   if (e.target.id === 'gbi-roman-width' || e.target.id === 'gbi-roman-drop') {
+    gbiRomanValidateSize();
     if (gbiRomanHasCalculated) runRomanCalculation({ silent: true });
   }
 });
