@@ -146,6 +146,50 @@ function gbiTiebackPrice(fabricRRP) {
     + gbiNumberFrom('gbi-tieback-postage', 10.00);
 }
 
+// Customers can measure in mm, cm or inches. Everything downstream works in
+// cm, so convert as early as possible and keep the cart property in cm.
+const GBI_UNITS = { mm: 0.1, cm: 1, in: 2.54 };
+
+function gbiSelectedUnit() {
+  const checked = document.querySelector('input[name="gbi-unit"]:checked');
+  const unit = checked ? checked.value : 'cm';
+  return GBI_UNITS[unit] ? unit : 'cm';
+}
+
+function gbiToCm(value, unit) {
+  return value * (GBI_UNITS[unit] || 1);
+}
+
+function gbiUnitWord(unit) {
+  return unit === 'in' ? 'inches' : unit;
+}
+
+let gbiLastUnit = null;
+
+// Switching unit keeps the measurement the customer already typed.
+function gbiOnUnitChange() {
+  const next = gbiSelectedUnit();
+  const previous = gbiLastUnit || next;
+  gbiLastUnit = next;
+
+  if (next !== previous) {
+    ['gbi-width', 'gbi-drop'].forEach(function (id) {
+      const el = document.getElementById(id);
+      const value = parseFloat(el && el.value);
+      if (isNaN(value)) return;
+      const cm = gbiToCm(value, previous);
+      el.value = Math.round((cm / (GBI_UNITS[next] || 1)) * 100) / 100;
+    });
+  }
+
+  const word = gbiUnitWord(next);
+  Array.prototype.forEach.call(document.querySelectorAll('.gbi-unit-label'), function (el) {
+    el.textContent = word;
+  });
+
+  if (gbiHasCalculated) runGbiCalculation({ silent: true });
+}
+
 // The product page shows the line total, so the price follows the quantity box.
 // The cart property stays per unit - Shopify multiplies it by the line quantity.
 function gbiQuantity() {
@@ -169,8 +213,9 @@ function runGbiCalculation(options) {
 
   const widthInput = document.getElementById('gbi-width');
   const dropInput = document.getElementById('gbi-drop');
-  const width = parseFloat(widthInput && widthInput.value) || 0;
-  const drop = parseFloat(dropInput && dropInput.value) || 0;
+  const unit = gbiSelectedUnit();
+  const width = gbiToCm(parseFloat(widthInput && widthInput.value) || 0, unit);
+  const drop = gbiToCm(parseFloat(dropInput && dropInput.value) || 0, unit);
 
   if (width <= 0 || drop <= 0) {
     if (!silent) alert('Please enter valid width and drop.');
@@ -269,8 +314,13 @@ function runGbiCalculation(options) {
 
   gbiHasCalculated = true;
   gbiInjectProperty('gbi_calculated_price', finalPrice.toFixed(2));
-  gbiInjectProperty('Width (cm)', width);
-  gbiInjectProperty('Drop (cm)', drop);
+  gbiInjectProperty('Width (cm)', Math.round(width * 10) / 10);
+  gbiInjectProperty('Drop (cm)', Math.round(drop * 10) / 10);
+  if (unit !== 'cm') {
+    gbiInjectProperty('Measured in', gbiUnitWord(unit));
+  } else {
+    gbiRemoveProperty('Measured in');
+  }
 
   if (cushionTotal > 0) {
     gbiInjectProperty('Cushion Price', gbiFormatMoney(cushionTotal));
@@ -393,3 +443,9 @@ function gbiOnQuantityChange(e) {
 }
 document.addEventListener('change', gbiOnQuantityChange);
 document.addEventListener('input', gbiOnQuantityChange);
+
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.name === 'gbi-unit') gbiOnUnitChange();
+});
+document.addEventListener('DOMContentLoaded', gbiOnUnitChange);
+gbiOnUnitChange();

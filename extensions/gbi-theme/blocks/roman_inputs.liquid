@@ -34,15 +34,34 @@
 
     {% render 'gbi-variant-data' %}
 
+    {% comment %}
+      Unit selector. The boxes carry no name attribute on purpose - whatever the
+      customer types is converted to cm by the calculator, which then injects the
+      single canonical properties[Width (cm)] / properties[Drop (cm)] values.
+      Giving the visible boxes a name would send the raw figure as well.
+    {% endcomment %}
+    {% if block.settings.show_unit_selector %}
+      <div class="gbi-unit-row" style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 14px;">
+        <span style="font-weight: bold; font-size: 14px;">Measure in</span>
+        {% assign gbi_unit_default = block.settings.default_unit | default: 'cm' %}
+        {% for gbi_unit in 'mm,cm,in' | split: ',' %}
+          <label style="display: inline-flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; font-size: 14px;">
+            <input type="radio" name="gbi-unit" value="{{ gbi_unit }}" {% if gbi_unit == gbi_unit_default %}checked{% endif %} style="margin: 0;">
+            {% if gbi_unit == 'in' %}inches{% else %}{{ gbi_unit }}{% endif %}
+          </label>
+        {% endfor %}
+      </div>
+    {% endif %}
+
     <div style="display: flex; gap: 15px; align-items: center;">
       <div class="width_drop_option" style="display: flex; gap: 20px;">
         <span class="line-item-property__field width_option mb-3">
-          <label for="gbi-roman-width" style="display: block; font-weight: bold; margin-bottom: 5px;">Blind Width (cm):</label>
-          <input id="gbi-roman-width" type="number" form="product-form-{{ section.id }}" name="properties[Width (cm)]" class="curtain_product_wd" style="padding: 10px; border: 1px solid #ccc; width: 100px; border-radius: 4px;" required>
+          <label for="gbi-roman-width" style="display: block; font-weight: bold; margin-bottom: 5px;">Blind Width (<span class="gbi-unit-label">{{ block.settings.default_unit | default: 'cm' | replace: 'in', 'inches' }}</span>):</label>
+          <input id="gbi-roman-width" type="number" step="any" min="0" class="curtain_product_wd" style="padding: 10px; border: 1px solid #ccc; width: 100px; border-radius: 4px;">
         </span>
         <span class="line-item-property__field drop_option mb-3">
-          <label for="gbi-roman-drop" style="display: block; font-weight: bold; margin-bottom: 5px;">Blind Drop (cm):</label>
-          <input id="gbi-roman-drop" type="number" form="product-form-{{ section.id }}" name="properties[Drop (cm)]" class="curtain_product_dp" style="padding: 10px; border: 1px solid #ccc; width: 100px; border-radius: 4px;" required>
+          <label for="gbi-roman-drop" style="display: block; font-weight: bold; margin-bottom: 5px;">Blind Drop (<span class="gbi-unit-label">{{ block.settings.default_unit | default: 'cm' | replace: 'in', 'inches' }}</span>):</label>
+          <input id="gbi-roman-drop" type="number" step="any" min="0" class="curtain_product_dp" style="padding: 10px; border: 1px solid #ccc; width: 100px; border-radius: 4px;">
         </span>
       </div>
     </div>
@@ -55,6 +74,23 @@
   "target": "section",
   "templates": ["product"],
   "settings": [
+    {
+      "type": "checkbox",
+      "id": "show_unit_selector",
+      "label": "Let customers choose mm / cm / inches",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "default_unit",
+      "label": "Default unit",
+      "options": [
+        { "value": "mm", "label": "Millimetres" },
+        { "value": "cm", "label": "Centimetres" },
+        { "value": "in", "label": "Inches" }
+      ],
+      "default": "cm"
+    },
     {
       "type": "number",
       "id": "postage",

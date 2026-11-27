@@ -215,6 +215,50 @@ function gbiRomanLabelChainOptions() {
   });
 }
 
+// Customers can measure in mm, cm or inches. Everything downstream works in
+// cm, so convert as early as possible and keep the cart property in cm.
+const GBI_ROMAN_UNITS = { mm: 0.1, cm: 1, in: 2.54 };
+
+function gbiRomanSelectedUnit() {
+  const checked = document.querySelector('input[name="gbi-unit"]:checked');
+  const unit = checked ? checked.value : 'cm';
+  return GBI_ROMAN_UNITS[unit] ? unit : 'cm';
+}
+
+function gbiRomanToCm(value, unit) {
+  return value * (GBI_ROMAN_UNITS[unit] || 1);
+}
+
+function gbiRomanUnitWord(unit) {
+  return unit === 'in' ? 'inches' : unit;
+}
+
+let gbiRomanLastUnit = null;
+
+// Switching unit keeps the measurement the customer already typed.
+function gbiRomanOnUnitChange() {
+  const next = gbiRomanSelectedUnit();
+  const previous = gbiRomanLastUnit || next;
+  gbiRomanLastUnit = next;
+
+  if (next !== previous) {
+    ['gbi-roman-width', 'gbi-roman-drop'].forEach(function (id) {
+      const el = document.getElementById(id);
+      const value = parseFloat(el && el.value);
+      if (isNaN(value)) return;
+      const cm = gbiRomanToCm(value, previous);
+      el.value = Math.round((cm / (GBI_ROMAN_UNITS[next] || 1)) * 100) / 100;
+    });
+  }
+
+  const word = gbiRomanUnitWord(next);
+  Array.prototype.forEach.call(document.querySelectorAll('.gbi-unit-label'), function (el) {
+    el.textContent = word;
+  });
+
+  if (gbiRomanHasCalculated) runRomanCalculation({ silent: true });
+}
+
 // The product page shows the line total, so the price follows the quantity box.
 // The cart property stays per unit - Shopify multiplies it by the line quantity.
 function gbiRomanQuantity() {
@@ -238,8 +282,9 @@ function runRomanCalculation(options) {
 
   const widthInput = document.getElementById('gbi-roman-width');
   const dropInput = document.getElementById('gbi-roman-drop');
-  const width = parseFloat(widthInput && widthInput.value) || 0;
-  const drop = parseFloat(dropInput && dropInput.value) || 0;
+  const unit = gbiRomanSelectedUnit();
+  const width = gbiRomanToCm(parseFloat(widthInput && widthInput.value) || 0, unit);
+  const drop = gbiRomanToCm(parseFloat(dropInput && dropInput.value) || 0, unit);
 
   if (width <= 0 || drop <= 0) {
     if (!silent) alert('Please enter valid width and drop.');
@@ -351,8 +396,13 @@ function runRomanCalculation(options) {
 
   gbiRomanHasCalculated = true;
   gbiRomanInjectProperty('gbi_calculated_price', finalPrice.toFixed(2));
-  gbiRomanInjectProperty('Width (cm)', width);
-  gbiRomanInjectProperty('Drop (cm)', drop);
+  gbiRomanInjectProperty('Width (cm)', Math.round(width * 10) / 10);
+  gbiRomanInjectProperty('Drop (cm)', Math.round(drop * 10) / 10);
+  if (unit !== 'cm') {
+    gbiRomanInjectProperty('Measured in', gbiRomanUnitWord(unit));
+  } else {
+    gbiRomanRemoveProperty('Measured in');
+  }
 }
 
 function resetRomanPrice() {
@@ -371,6 +421,12 @@ function resetRomanPrice() {
   if (!form) return;
   const stale = form.querySelector('input[name="properties[gbi_calculated_price]"]');
   if (stale) stale.remove();
+}
+
+function gbiRomanRemoveProperty(propertyName) {
+  const form = gbiRomanForm();
+  const input = form && form.querySelector('input[name="properties[' + propertyName + ']"]');
+  if (input) input.remove();
 }
 
 function gbiRomanInjectProperty(propertyName, propertyValue) {
@@ -465,3 +521,9 @@ function gbiRomanOnQuantityChange(e) {
 }
 document.addEventListener('change', gbiRomanOnQuantityChange);
 document.addEventListener('input', gbiRomanOnQuantityChange);
+
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.name === 'gbi-unit') gbiRomanOnUnitChange();
+});
+document.addEventListener('DOMContentLoaded', gbiRomanOnUnitChange);
+gbiRomanOnUnitChange();
