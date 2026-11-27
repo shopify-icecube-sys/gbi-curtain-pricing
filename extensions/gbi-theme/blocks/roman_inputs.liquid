@@ -32,6 +32,12 @@
     <input type="hidden" id="gbi-roman-chain-stainless" value="{{ block.settings.chain_stainless | default: 0 }}">
     <input type="hidden" id="gbi-roman-chain-brass" value="{{ block.settings.chain_brass | default: 0 }}">
 
+    {% comment %} Size limits, in centimetres. Blank means no limit. {% endcomment %}
+    <input type="hidden" id="gbi-roman-min-width" value="{{ block.settings.min_width }}">
+    <input type="hidden" id="gbi-roman-max-width" value="{{ block.settings.max_width }}">
+    <input type="hidden" id="gbi-roman-min-drop" value="{{ block.settings.min_drop }}">
+    <input type="hidden" id="gbi-roman-max-drop" value="{{ block.settings.max_drop }}">
+
     {% render 'gbi-variant-data' %}
 
     {% comment %}
@@ -64,13 +70,17 @@
         <span class="line-item-property__field width_option mb-3">
           <label for="gbi-roman-width" style="display: block; font-weight: bold; margin-bottom: 5px;">Blind Width (<span class="gbi-unit-label">{{ block.settings.default_unit | default: 'cm' | replace: 'in', 'inches' }}</span>):</label>
           <input id="gbi-roman-width" type="number" step="any" min="0" class="curtain_product_wd" style="padding: 10px; border: 1px solid #ccc; width: 100px; border-radius: 4px;">
+          <span class="gbi-size-hint" data-gbi-hint="width" style="display: block; margin-top: 4px; font-size: 12px; color: #666;"></span>
         </span>
         <span class="line-item-property__field drop_option mb-3">
           <label for="gbi-roman-drop" style="display: block; font-weight: bold; margin-bottom: 5px;">Blind Drop (<span class="gbi-unit-label">{{ block.settings.default_unit | default: 'cm' | replace: 'in', 'inches' }}</span>):</label>
           <input id="gbi-roman-drop" type="number" step="any" min="0" class="curtain_product_dp" style="padding: 10px; border: 1px solid #ccc; width: 100px; border-radius: 4px;">
+          <span class="gbi-size-hint" data-gbi-hint="drop" style="display: block; margin-top: 4px; font-size: 12px; color: #666;"></span>
         </span>
       </div>
     </div>
+
+    <div id="gbi-roman-size-error" style="display: none; margin-top: 10px; font-size: 14px; color: #c0392b;"></div>
   </div>
 {% endif %}
 
@@ -96,6 +106,31 @@
         { "value": "in", "label": "Inches" }
       ],
       "default": "cm"
+    },
+    {
+      "type": "header",
+      "content": "Size limits",
+      "info": "In centimetres, whatever unit the customer picks. Leave blank for no limit."
+    },
+    {
+      "type": "number",
+      "id": "min_width",
+      "label": "Minimum width (cm)"
+    },
+    {
+      "type": "number",
+      "id": "max_width",
+      "label": "Maximum width (cm)"
+    },
+    {
+      "type": "number",
+      "id": "min_drop",
+      "label": "Minimum drop (cm)"
+    },
+    {
+      "type": "number",
+      "id": "max_drop",
+      "label": "Maximum drop (cm)"
     },
     {
       "type": "number",

@@ -215,6 +215,67 @@ function gbiRomanLabelChainOptions() {
   });
 }
 
+// Size limits are configured in centimetres; the customer sees them in
+// whichever unit they picked. A blank setting means no limit.
+function gbiRomanLimit(id) {
+  const el = document.getElementById(id);
+  if (!el || el.value === '') return null;
+  const value = parseFloat(el.value);
+  return isNaN(value) || value <= 0 ? null : value;
+}
+
+function gbiRomanFromCm(cm, unit) {
+  return Math.round((cm / (GBI_ROMAN_UNITS[unit] || 1)) * 100) / 100;
+}
+
+function gbiRomanRangeText(minCm, maxCm, unit) {
+  const word = gbiRomanUnitWord(unit);
+  if (minCm !== null && maxCm !== null) {
+    return gbiRomanFromCm(minCm, unit) + ' - ' + gbiRomanFromCm(maxCm, unit) + ' ' + word;
+  }
+  if (minCm !== null) return 'Minimum ' + gbiRomanFromCm(minCm, unit) + ' ' + word;
+  if (maxCm !== null) return 'Maximum ' + gbiRomanFromCm(maxCm, unit) + ' ' + word;
+  return '';
+}
+
+// Shows the allowed range under each box, in the unit on screen.
+function gbiRomanShowSizeHints() {
+  const unit = gbiRomanSelectedUnit();
+  const ranges = {
+    width: gbiRomanRangeText(gbiRomanLimit('gbi-roman-min-width'), gbiRomanLimit('gbi-roman-max-width'), unit),
+    drop: gbiRomanRangeText(gbiRomanLimit('gbi-roman-min-drop'), gbiRomanLimit('gbi-roman-max-drop'), unit)
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('.gbi-size-hint'), function (el) {
+    el.textContent = ranges[el.getAttribute('data-gbi-hint')] || '';
+  });
+}
+
+function gbiRomanSizeError(message) {
+  const el = document.getElementById('gbi-roman-size-error');
+  if (!el) return;
+  el.textContent = message || '';
+  el.style.display = message ? 'block' : 'none';
+}
+
+// Returns a message when the measurements fall outside the configured limits.
+function gbiRomanCheckSize(widthCm, dropCm, unit) {
+  const checks = [
+    ['Width', widthCm, gbiRomanLimit('gbi-roman-min-width'), gbiRomanLimit('gbi-roman-max-width')],
+    ['Drop', dropCm, gbiRomanLimit('gbi-roman-min-drop'), gbiRomanLimit('gbi-roman-max-drop')]
+  ];
+  const word = gbiRomanUnitWord(unit);
+  for (let i = 0; i < checks.length; i++) {
+    const name = checks[i][0], value = checks[i][1], min = checks[i][2], max = checks[i][3];
+    if (min !== null && value < min) {
+      return name + ' must be at least ' + gbiRomanFromCm(min, unit) + ' ' + word + '.';
+    }
+    if (max !== null && value > max) {
+      return name + ' must be no more than ' + gbiRomanFromCm(max, unit) + ' ' + word + '.';
+    }
+  }
+  return '';
+}
+
 // Customers can measure in mm, cm or inches. Everything downstream works in
 // cm, so convert as early as possible and keep the cart property in cm.
 const GBI_ROMAN_UNITS = { mm: 0.1, cm: 1, in: 2.54 };
@@ -256,6 +317,8 @@ function gbiRomanOnUnitChange() {
     el.textContent = word;
   });
 
+  gbiRomanShowSizeHints();
+
   if (gbiRomanHasCalculated) runRomanCalculation({ silent: true });
 }
 
@@ -285,6 +348,15 @@ function runRomanCalculation(options) {
   const unit = gbiRomanSelectedUnit();
   const width = gbiRomanToCm(parseFloat(widthInput && widthInput.value) || 0, unit);
   const drop = gbiRomanToCm(parseFloat(dropInput && dropInput.value) || 0, unit);
+
+  const sizeError = gbiRomanCheckSize(width, drop, unit);
+  if (width > 0 && drop > 0 && sizeError) {
+    gbiRomanSizeError(sizeError);
+    if (!silent) alert(sizeError);
+    resetRomanPrice();
+    return;
+  }
+  gbiRomanSizeError('');
 
   if (width <= 0 || drop <= 0) {
     if (!silent) alert('Please enter valid width and drop.');

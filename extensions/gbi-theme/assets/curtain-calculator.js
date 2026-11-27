@@ -146,6 +146,67 @@ function gbiTiebackPrice(fabricRRP) {
     + gbiNumberFrom('gbi-tieback-postage', 10.00);
 }
 
+// Size limits are configured in centimetres; the customer sees them in
+// whichever unit they picked. A blank setting means no limit.
+function gbiLimit(id) {
+  const el = document.getElementById(id);
+  if (!el || el.value === '') return null;
+  const value = parseFloat(el.value);
+  return isNaN(value) || value <= 0 ? null : value;
+}
+
+function gbiFromCm(cm, unit) {
+  return Math.round((cm / (GBI_UNITS[unit] || 1)) * 100) / 100;
+}
+
+function gbiRangeText(minCm, maxCm, unit) {
+  const word = gbiUnitWord(unit);
+  if (minCm !== null && maxCm !== null) {
+    return gbiFromCm(minCm, unit) + ' - ' + gbiFromCm(maxCm, unit) + ' ' + word;
+  }
+  if (minCm !== null) return 'Minimum ' + gbiFromCm(minCm, unit) + ' ' + word;
+  if (maxCm !== null) return 'Maximum ' + gbiFromCm(maxCm, unit) + ' ' + word;
+  return '';
+}
+
+// Shows the allowed range under each box, in the unit on screen.
+function gbiShowSizeHints() {
+  const unit = gbiSelectedUnit();
+  const ranges = {
+    width: gbiRangeText(gbiLimit('gbi-min-width'), gbiLimit('gbi-max-width'), unit),
+    drop: gbiRangeText(gbiLimit('gbi-min-drop'), gbiLimit('gbi-max-drop'), unit)
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('.gbi-size-hint'), function (el) {
+    el.textContent = ranges[el.getAttribute('data-gbi-hint')] || '';
+  });
+}
+
+function gbiSizeError(message) {
+  const el = document.getElementById('gbi-size-error');
+  if (!el) return;
+  el.textContent = message || '';
+  el.style.display = message ? 'block' : 'none';
+}
+
+// Returns a message when the measurements fall outside the configured limits.
+function gbiCheckSize(widthCm, dropCm, unit) {
+  const checks = [
+    ['Width', widthCm, gbiLimit('gbi-min-width'), gbiLimit('gbi-max-width')],
+    ['Drop', dropCm, gbiLimit('gbi-min-drop'), gbiLimit('gbi-max-drop')]
+  ];
+  const word = gbiUnitWord(unit);
+  for (let i = 0; i < checks.length; i++) {
+    const name = checks[i][0], value = checks[i][1], min = checks[i][2], max = checks[i][3];
+    if (min !== null && value < min) {
+      return name + ' must be at least ' + gbiFromCm(min, unit) + ' ' + word + '.';
+    }
+    if (max !== null && value > max) {
+      return name + ' must be no more than ' + gbiFromCm(max, unit) + ' ' + word + '.';
+    }
+  }
+  return '';
+}
+
 // Customers can measure in mm, cm or inches. Everything downstream works in
 // cm, so convert as early as possible and keep the cart property in cm.
 const GBI_UNITS = { mm: 0.1, cm: 1, in: 2.54 };
@@ -187,6 +248,8 @@ function gbiOnUnitChange() {
     el.textContent = word;
   });
 
+  gbiShowSizeHints();
+
   if (gbiHasCalculated) runGbiCalculation({ silent: true });
 }
 
@@ -216,6 +279,15 @@ function runGbiCalculation(options) {
   const unit = gbiSelectedUnit();
   const width = gbiToCm(parseFloat(widthInput && widthInput.value) || 0, unit);
   const drop = gbiToCm(parseFloat(dropInput && dropInput.value) || 0, unit);
+
+  const sizeError = gbiCheckSize(width, drop, unit);
+  if (width > 0 && drop > 0 && sizeError) {
+    gbiSizeError(sizeError);
+    if (!silent) alert(sizeError);
+    resetGbiPrice();
+    return;
+  }
+  gbiSizeError('');
 
   if (width <= 0 || drop <= 0) {
     if (!silent) alert('Please enter valid width and drop.');
