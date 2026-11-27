@@ -28,6 +28,10 @@
     <input type="hidden" id="gbi-roman-filler-feather" value="{{ block.settings.filler_feather | default: 25.00 }}">
     <input type="hidden" id="gbi-roman-filler-fibre" value="{{ block.settings.filler_fibre | default: 13.00 }}">
 
+    {% comment %} Chain colour surcharge. 0 means all colours cost the same. {% endcomment %}
+    <input type="hidden" id="gbi-roman-chain-stainless" value="{{ block.settings.chain_stainless | default: 0 }}">
+    <input type="hidden" id="gbi-roman-chain-brass" value="{{ block.settings.chain_brass | default: 0 }}">
+
     {% render 'gbi-variant-data' %}
 
     <div style="display: flex; gap: 15px; align-items: center;">
@@ -92,6 +96,23 @@
       "id": "filler_fibre",
       "label": "Fibre filled pad",
       "default": 13
+    },
+    {
+      "type": "header",
+      "content": "Chain colour surcharge",
+      "info": "Extra cost over white plastic. Leave at 0 if every colour is the same price."
+    },
+    {
+      "type": "number",
+      "id": "chain_stainless",
+      "label": "Stainless steel",
+      "default": 0
+    },
+    {
+      "type": "number",
+      "id": "chain_brass",
+      "label": "Brass",
+      "default": 0
     }
   ]
 }

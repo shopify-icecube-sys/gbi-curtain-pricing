@@ -185,6 +185,36 @@ function gbiRomanLabelFillerOptions() {
   });
 }
 
+// Chain colour surcharge. Matched on the wording so the option labels can be
+// reworded without breaking the pricing. 0 means every colour costs the same.
+function gbiRomanChainColourRate(value) {
+  const key = gbiRomanNormalise(value);
+  if (key.indexOf('stainless') !== -1) return gbiRomanNumberFrom('gbi-roman-chain-stainless', 0);
+  if (key.indexOf('brass') !== -1) return gbiRomanNumberFrom('gbi-roman-chain-brass', 0);
+  return 0;
+}
+
+function gbiRomanChainColourSelect() {
+  return document.querySelector('select[name="properties[Chain Colour]"]');
+}
+
+function gbiRomanSelectedChainColour() {
+  const select = gbiRomanChainColourSelect();
+  return select ? select.value : '';
+}
+
+// Write any surcharge into the option labels, so the rates live in one place.
+function gbiRomanLabelChainOptions() {
+  const select = gbiRomanChainColourSelect();
+  if (!select) return;
+  Array.prototype.forEach.call(select.options, function (option) {
+    const rate = gbiRomanChainColourRate(option.value);
+    const base = option.getAttribute('data-gbi-label') || option.textContent.trim();
+    option.setAttribute('data-gbi-label', base);
+    option.textContent = rate > 0 ? base + ' (+' + gbiRomanFormatMoney(rate) + ')' : base;
+  });
+}
+
 // The product page shows the line total, so the price follows the quantity box.
 // The cart property stays per unit - Shopify multiplies it by the line quantity.
 function gbiRomanQuantity() {
@@ -267,7 +297,10 @@ function runRomanCalculation(options) {
   const fillerName = cushionTotal > 0 ? gbiRomanSelectedFiller() : '';
   const fillerCost = gbiRomanFillerRate(fillerName);
 
-  const finalPrice = blindPrice + cushionTotal + fillerCost;
+  const chainColourName = gbiRomanSelectedChainColour();
+  const chainColourCost = gbiRomanChainColourRate(chainColourName);
+
+  const finalPrice = blindPrice + cushionTotal + fillerCost + chainColourCost;
 
   console.log('[GBI Roman] Breakdown', {
     lining: liningName,
@@ -281,6 +314,8 @@ function runRomanCalculation(options) {
     cushionTotal: cushionTotal,
     filler: fillerName || null,
     fillerCost: fillerCost,
+    chainColour: chainColourName || null,
+    chainColourCost: chainColourCost,
     finalPrice: finalPrice
   });
 
@@ -309,6 +344,8 @@ function runRomanCalculation(options) {
       cushionTotal > 0 ? ['Matching cushion ' + gbiRomanFormatMoney(cushionTotal)] : []
     ).concat(
       fillerCost > 0 ? [fillerName + ' ' + gbiRomanFormatMoney(fillerCost)] : []
+    ).concat(
+      chainColourCost > 0 ? [chainColourName + ' chain ' + gbiRomanFormatMoney(chainColourCost)] : []
     ).join('<br>');
   }
 
@@ -408,13 +445,19 @@ gbiRomanWatchVariant();
 
 document.addEventListener('change', function (e) {
   if (!e.target) return;
-  if (e.target.name === 'properties[Cushion]' || e.target.name === 'properties[Cushion Filler]') {
+  if (e.target.name === 'properties[Cushion]'
+    || e.target.name === 'properties[Cushion Filler]'
+    || e.target.name === 'properties[Chain Colour]'
+    || e.target.name === 'properties[Chain Side]') {
     if (gbiRomanHasCalculated) runRomanCalculation({ silent: true });
   }
 });
 
 document.addEventListener('DOMContentLoaded', gbiRomanLabelFillerOptions);
 gbiRomanLabelFillerOptions();
+
+document.addEventListener('DOMContentLoaded', gbiRomanLabelChainOptions);
+gbiRomanLabelChainOptions();
 
 function gbiRomanOnQuantityChange(e) {
   if (!e.target || e.target.name !== 'quantity') return;
