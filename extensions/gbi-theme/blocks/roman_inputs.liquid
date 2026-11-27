@@ -44,12 +44,18 @@
       <div class="gbi-unit-row" style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 14px;">
         <span style="font-weight: bold; font-size: 14px;">Measure in</span>
         {% assign gbi_unit_default = block.settings.default_unit | default: 'cm' %}
-        {% for gbi_unit in 'mm,cm,in' | split: ',' %}
-          <label style="display: inline-flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; font-size: 14px;">
-            <input type="radio" name="gbi-unit" value="{{ gbi_unit }}" {% if gbi_unit == gbi_unit_default %}checked{% endif %} style="margin: 0;">
-            {% if gbi_unit == 'in' %}inches{% else %}{{ gbi_unit }}{% endif %}
-          </label>
-        {% endfor %}
+        <label style="display: inline-flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; font-size: 14px;">
+          <input type="radio" name="gbi-unit" value="mm" {% if gbi_unit_default == 'mm' %}checked{% endif %} style="margin: 0;">
+          mm
+        </label>
+        <label style="display: inline-flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; font-size: 14px;">
+          <input type="radio" name="gbi-unit" value="cm" {% if gbi_unit_default == 'cm' %}checked{% endif %} style="margin: 0;">
+          cm
+        </label>
+        <label style="display: inline-flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; font-size: 14px;">
+          <input type="radio" name="gbi-unit" value="in" {% if gbi_unit_default == 'in' %}checked{% endif %} style="margin: 0;">
+          inches
+        </label>
       </div>
     {% endif %}
 
