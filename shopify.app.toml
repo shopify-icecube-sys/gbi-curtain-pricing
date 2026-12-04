@@ -30,3 +30,7 @@ scopes = "write_products,write_metaobjects,write_cart_transforms,read_publicatio
 [auth]
 redirect_urls = [ "https://gbi-curtain-pricing.icecubedev.com/api/auth" ]
 
+
+[network_access]
+# Theme blocks only load their own extension assets (served by Shopify) - no external servers
+allowed_sources = []
